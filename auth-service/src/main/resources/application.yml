@@ -1,0 +1,69 @@
+server:
+  port: ${SERVER_PORT:8081}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: auth-service
+
+  # ─── PostgreSQL + HikariCP ───────────────────────────────────────────────
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:authdb}
+    username: ${DB_USER:authuser}
+    password: ${DB_PASSWORD:changeme}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: AuthHikariPool
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idle-timeout: 300000        # 5 minutes
+      connection-timeout: 20000   # 20 seconds
+      max-lifetime: 1200000       # 20 minutes
+      leak-detection-threshold: 60000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate           # validate against schema.sql — never auto-create in prod
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+
+  sql:
+    init:
+      mode: always                 # Always run schema.sql on startup
+      schema-locations: classpath:schema.sql
+
+# ─── Spring Authorization Server ────────────────────────────────────────────
+# The issuer URI is what gets embedded into every issued JWT token.
+# All resource servers MUST match this value exactly.
+oauth2:
+  issuer-uri: ${JWT_ISSUER_URI:http://localhost:8081}
+
+# ─── Actuator ────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+# ─── OpenAPI / Swagger ───────────────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+
+# ─── Logging ─────────────────────────────────────────────────────────────────
+logging:
+  config: classpath:logback-spring.xml

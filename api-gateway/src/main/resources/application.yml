@@ -1,0 +1,60 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      # Default filters applied to ALL routes
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+      routes:
+
+        # ─── Auth Service: public endpoints ─────────────────────────────────
+        # No JWT required — these are the token-issuing endpoints
+        - id: auth-service-public
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/auth/users/register, /auth/oauth2/**, /auth/.well-known/**
+          filters:
+            - RewritePath=/auth/(?<segment>.*), /${segment}
+
+        # ─── Auth Service: protected endpoints ──────────────────────────────
+        - id: auth-service-protected
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/auth/**
+          filters:
+            - RewritePath=/auth/(?<segment>.*), /${segment}
+
+        # ─── Notes Service ───────────────────────────────────────────────────
+        - id: notes-service
+          uri: ${NOTES_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/notes/**
+          filters:
+            - RewritePath=/notes/(?<segment>.*), /api/notes/${segment}
+
+  # ─── OAuth2 Resource Server (reactive / WebFlux) ──────────────────────────
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, gateway
+
+logging:
+  config: classpath:logback-spring.xml
